@@ -5,26 +5,81 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Battle City 3D</title>
   <style>
-    body { margin: 0; height: 100vh; display: grid; place-items: center;
-           background: #0d1016; color: #d7dde3;
-           font-family: "Courier New", Courier, monospace; }
-    #status { letter-spacing: 2px; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1016;
+                 font-family: "Courier New", Courier, monospace; color: #d7dde3; }
+    #app { position: absolute; inset: 0; }
+    #hud { position: absolute; inset: 0; pointer-events: none; }
+    .panel { position: absolute; background: rgba(10, 14, 18, 0.72);
+             border: 1px solid rgba(255,255,255,0.14); border-radius: 6px; padding: 10px 14px; }
+    #stage-panel { top: 18px; left: 18px; display: flex; align-items: center; gap: 18px; }
+    #stage-panel .stage { font-size: 26px; font-weight: bold; letter-spacing: 4px; color: #ffd23f; }
+    #stage-panel .label { font-size: 13px; letter-spacing: 2px; color: #9aa7b0; margin-bottom: 4px; }
+    #enemy-count { color: #cfd8dc; }
+    #enemy-icons { display: flex; flex-wrap: wrap; gap: 3px; max-width: 340px; }
+    #room-panel { top: 18px; right: 18px; text-align: right; }
+    #room-panel .room { font-size: 22px; letter-spacing: 3px; color: #7ad97a; font-weight: bold; }
+    #room-panel .mode { font-size: 13px; letter-spacing: 2px; color: #9aa7b0; margin-top: 4px; }
+    .player-panel { bottom: 18px; padding: 10px 16px; display: flex; align-items: center; gap: 12px; }
+    #p1-panel { left: 18px; }
+    .swatch { width: 16px; height: 16px; border-radius: 3px; background: #f2c744; }
+    .pname { font-size: 18px; font-weight: bold; letter-spacing: 2px; color: #f2c744; }
+    .lives { font-size: 18px; } .score { font-size: 16px; color: #cfd8dc; letter-spacing: 1px; }
+    .fire { font-size: 15px; color: #ffd23f; letter-spacing: 2px; }
+    .fire .off { color: #4a545c; }
+    #scanlines { position: absolute; inset: 0; pointer-events: none;
+      background: repeating-linear-gradient(0deg, rgba(0,0,0,0.10) 0 1px, transparent 1px 3px); }
+    #vignette { position: absolute; inset: 0; pointer-events: none;
+      background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.38) 100%); }
+    #overlay { position: absolute; inset: 0; display: grid; place-items: center;
+               background: rgba(8, 10, 14, 0.72); cursor: pointer; text-align: center; }
+    #overlay.hidden { display: none; }
+    #overlay h1 { font-size: 56px; letter-spacing: 10px; color: #ffd23f; margin: 0 0 8px;
+                  text-shadow: 0 4px 18px rgba(255, 210, 63, 0.35); }
+    #overlay h2 { font-size: 30px; letter-spacing: 6px; margin: 0 0 10px; }
+    #overlay p { color: #9aa7b0; letter-spacing: 2px; margin: 4px 0; }
+    #overlay .big { font-size: 120px; color: #ffd23f; margin: 0; }
+    #overlay .win { color: #7ad97a; } #overlay .lose { color: #ff5252; }
+    #controls { margin-top: 18px; font-size: 14px; line-height: 1.9; color: #cfd8dc; }
+    #mute { position: absolute; bottom: 18px; right: 18px; z-index: 5; cursor: pointer;
+            background: rgba(10, 14, 18, 0.72); color: #d7dde3; border: 1px solid rgba(255,255,255,0.14);
+            border-radius: 6px; padding: 8px 12px; font-family: inherit; font-size: 15px; }
   </style>
 </head>
 <body>
+<div id="app"></div>
+<div id="hud">
+  <div class="panel" id="stage-panel">
+    <div class="stage">STAGE&nbsp;1</div>
+    <div>
+      <div class="label">ENEMIES&nbsp;<span id="enemy-count">20 / 20</span></div>
+      <div id="enemy-icons"></div>
+    </div>
+  </div>
+  <div class="panel" id="room-panel">
+    <div class="room" id="room-code">····</div>
+    <div class="mode">1P&nbsp;·&nbsp;SERVER-AUTHORITATIVE&nbsp;·&nbsp;15&nbsp;Hz</div>
+  </div>
+  <div class="panel player-panel" id="p1-panel">
+    <div class="swatch"></div><div class="pname">P1</div>
+    <div class="lives" id="p1-lives">×3</div>
+    <div class="score" id="p1-score">0 PTS</div>
+    <div class="fire" id="p1-fire">&#9733;<span class="off">&#9733;&#9733;</span></div>
+  </div>
+</div>
+<div id="scanlines"></div>
+<div id="vignette"></div>
+<div id="overlay">
   <div>
     <h1>BATTLE CITY 3D</h1>
-    <p id="status">connecting…</p>
+    <p id="overlay-line-1">Defend the eagle. Clear 20 tanks. Grab power-ups.</p>
+    <p id="overlay-line-2" style="font-size:20px;color:#ffd23f;">CLICK TO START</p>
+    <div id="controls">
+      MOVE — Arrows / WASD &nbsp;&nbsp;·&nbsp;&nbsp; FIRE — Space / J<br />
+      Hold FIRE to keep shooting · M toggles sound
+    </div>
   </div>
-  <script type="module">
-    const status = document.getElementById("status");
-    const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`);
-    ws.onopen = () => { ws.send(JSON.stringify({ type: "hello", name: "probe" })); };
-    ws.onmessage = (ev) => {
-      const msg = JSON.parse(ev.data);
-      if (msg.type === "echo") status.textContent = `websocket echo OK: ${JSON.stringify(msg.of)}`;
-    };
-    ws.onclose = () => { status.textContent = "disconnected"; };
-  </script>
+</div>
+<button id="mute" title="toggle sound (M)">&#128266;</button>
+<script type="module" src="./main.ts"></script>
 </body>
 </html>

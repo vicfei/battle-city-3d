@@ -1,0 +1,211 @@
+import { Stage, type TankView, type BulletView, type WorldView } from "./stage";
+import { Net } from "./net";
+import { attachInput } from "./input";
+import { Hud } from "./hud";
+import { Sfx } from "./sfx";
+import type { SimEvent, Snapshot } from "../shared/types";
+
+const INTERP_DELAY_MS = 120;
+const BUFFER_LIMIT = 12;
+
+interface TimedSnap {
+  at: number; // local receive time (ms)
+  snap: Snapshot;
+}
+
+const stage = new Stage(document.getElementById("app")!);
+const hud = new Hud();
+const sfx = new Sfx();
+
+let latest: Snapshot | null = null;
+const buffer: TimedSnap[] = [];
+let phase: "idle" | "waiting" | "playing" | "over" = "idle";
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+function findPair(rt: number): [TimedSnap | null, TimedSnap] {
+  if (buffer.length === 0) return [null, { at: rt, snap: latest! }];
+  let s0: TimedSnap | null = null;
+  let s1: TimedSnap = buffer[buffer.length - 1];
+  for (let i = 0; i < buffer.length; i++) {
+    if (buffer[i].at <= rt) s0 = buffer[i];
+    else {
+      s1 = buffer[i];
+      break;
+    }
+  }
+  if (!s0) s0 = buffer[0];
+  return [s0, s1];
+}
+
+function tankView(entry: Snapshot["players"][0] | Snapshot["enemies"][0], isPlayer: boolean): TankView {
+  if (isPlayer) {
+    const p = entry as Snapshot["players"][0];
+    return { id: p.id, kind: "player", carrier: false, active: p.active, x: p.x, z: p.z, dir: p.dir, shield: p.shield };
+  }
+  const e = entry as Snapshot["enemies"][0];
+  return { id: e.id, kind: e.kind, carrier: e.carrier, active: true, x: e.x, z: e.z, dir: e.dir, shield: e.shield };
+}
+
+function interpolatedView(): WorldView | null {
+  if (!latest) return null;
+  const rt = performance.now() - INTERP_DELAY_MS;
+  const [a, b] = findPair(rt);
+  if (!a || a === b) {
+    return {
+      tanks: [...latest.players.map((p) => tankView(p, true)), ...latest.enemies.map((e) => tankView(e, false))],
+      bullets: latest.bullets.map((x) => ({ id: x.id, x: x.x, z: x.z, dir: x.dir })),
+      powerup: latest.powerup ? { cx: latest.powerup.cx, cz: latest.powerup.cz } : null
+    };
+  }
+  const span = Math.max(1, b.at - a.at);
+  const alpha = Math.min(1, Math.max(0, (rt - a.at) / span));
+  const tanks: TankView[] = [];
+  for (const p of b.snap.players) {
+    const prev = a.snap.players.find((q) => q.id === p.id);
+    tanks.push({
+      ...tankView(p, true),
+      x: prev ? lerp(prev.x, p.x, alpha) : p.x,
+      z: prev ? lerp(prev.z, p.z, alpha) : p.z
+    });
+  }
+  for (const e of b.snap.enemies) {
+    const prev = a.snap.enemies.find((q) => q.id === e.id);
+    tanks.push({
+      ...tankView(e, false),
+      x: prev ? lerp(prev.x, e.x, alpha) : e.x,
+      z: prev ? lerp(prev.z, e.z, alpha) : e.z
+    });
+  }
+  const bullets: BulletView[] = b.snap.bullets.map((x) => {
+    const prev = a.snap.bullets.find((y) => y.id === x.id);
+    return { id: x.id, x: prev ? lerp(prev.x, x.x, alpha) : x.x, z: prev ? lerp(prev.z, x.z, alpha) : x.z, dir: x.dir };
+  });
+  return { tanks, bullets, powerup: b.snap.powerup ? { cx: b.snap.powerup.cx, cz: b.snap.powerup.cz } : null };
+}
+
+function handleEvents(events: SimEvent[]): void {
+  for (const ev of events) {
+    switch (ev.t) {
+      case "shoot":
+        sfx.shoot(ev.enemy);
+        break;
+      case "hit":
+        if (ev.material === "brick") sfx.hitBrick();
+        else if (ev.material === "steel") sfx.hitSteel();
+        else if (ev.material === "shield") sfx.hitShield();
+        break;
+      case "cancel":
+        sfx.cancel();
+        break;
+      case "boom":
+        stage.burst(ev.x, ev.z, ev.big);
+        sfx.boom(ev.big);
+        break;
+      case "pickup":
+        sfx.pickup();
+        break;
+      case "spawn":
+        sfx.spawn();
+        break;
+      case "baseDown":
+        sfx.baseDown();
+        break;
+      case "gameover":
+        if (ev.win) sfx.win();
+        else sfx.lose();
+        break;
+    }
+  }
+}
+
+const net = new Net({
+  onRoomState(code) {
+    hud.setRoom(code);
+  },
+  onCountdown(n) {
+    phase = "playing";
+    hud.countdown(n);
+    sfx.countdown();
+    if (n === 0) setTimeout(() => hud.hideOverlay(), 400);
+  },
+  onSnapshot(snap) {
+    latest = snap;
+    buffer.push({ at: performance.now(), snap });
+    while (buffer.length > BUFFER_LIMIT) buffer.shift();
+    stage.syncTerrain(snap.terrain);
+    hud.update(snap);
+    handleEvents(snap.events);
+  },
+  onGameOver(win, score) {
+    phase = "over";
+    hud.gameover(win, score);
+  },
+  onClosed() {
+    phase = "idle";
+    hud.waiting("DISCONNECTED", "refresh the page to reconnect");
+  }
+});
+
+function begin(): void {
+  sfx.unlock();
+  if (phase !== "idle") return;
+  phase = "waiting";
+  hud.waiting("CONNECTING…", "creating a room on the server");
+  net.connect();
+  // create_room once the socket opens (hello goes first inside connect())
+  setTimeout(() => {
+    net.createRoom();
+    setTimeout(() => net.startGame(), 150);
+  }, 120);
+}
+
+document.getElementById("overlay")!.addEventListener("click", () => {
+  if (phase === "idle") begin();
+  else if (phase === "over") {
+    hud.waiting("RESTARTING…", "new stage incoming");
+    net.restart();
+  }
+});
+
+window.addEventListener("keydown", (ev) => {
+  sfx.unlock();
+  if (ev.code === "KeyR" && phase === "over") {
+    hud.waiting("RESTARTING…", "new stage incoming");
+    net.restart();
+  }
+});
+
+const muteBtn = document.getElementById("mute")!;
+muteBtn.addEventListener("click", (ev) => {
+  ev.stopPropagation();
+  muteBtn.textContent = sfx.toggleMute() ? "🔇" : "🔊";
+});
+window.addEventListener("keydown", (ev) => {
+  if (ev.code === "KeyM") muteBtn.textContent = sfx.toggleMute() ? "🔇" : "🔊";
+});
+
+attachInput(
+  (dir, fire) => {
+    if (phase === "playing") net.sendInput(dir, fire);
+  },
+  () => sfx.unlock()
+);
+
+// Headless / CI verification: ?autostart=1 skips the click.
+if (new URLSearchParams(location.search).has("autostart")) {
+  setTimeout(begin, 300);
+}
+
+let lastFrame = performance.now();
+function frame(now: number): void {
+  const dt = Math.min(0.1, (now - lastFrame) / 1000);
+  lastFrame = now;
+  const view = interpolatedView();
+  if (view && latest) stage.syncWorld(view, latest.baseAlive);
+  stage.render(dt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
