@@ -3,6 +3,7 @@ import { Net } from "./net";
 import { attachInput } from "./input";
 import { Hud } from "./hud";
 import { Sfx } from "./sfx";
+import { Predictor } from "./predict";
 import type { SimEvent, Snapshot } from "../shared/types";
 
 const INTERP_DELAY_MS = 120;
@@ -16,10 +17,13 @@ interface TimedSnap {
 const stage = new Stage(document.getElementById("app")!);
 const hud = new Hud();
 const sfx = new Sfx();
+const predictor = new Predictor();
 
 let latest: Snapshot | null = null;
 const buffer: TimedSnap[] = [];
 let phase: "idle" | "waiting" | "playing" | "over" = "idle";
+let curInput = { dir: -1, fire: false };
+let prevFire = false;
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
@@ -90,7 +94,8 @@ function handleEvents(events: SimEvent[]): void {
   for (const ev of events) {
     switch (ev.t) {
       case "shoot":
-        sfx.shoot(ev.enemy);
+        // our own shots sound instantly on keypress; only enemy fire sounds here
+        if (ev.enemy) sfx.shoot(true);
         break;
       case "hit":
         if (ev.material === "brick") sfx.hitBrick();
@@ -132,9 +137,12 @@ const net = new Net({
   onCountdown(n) {
     phase = "playing";
     stopWatchdog();
-    hud.countdown(n);
-    sfx.countdown();
-    if (n === 0) setTimeout(() => hud.hideOverlay(), 400);
+    predictor.reset();
+    if (n === 0) hud.go();
+    else {
+      hud.countdown(n);
+      sfx.countdown();
+    }
   },
   onSnapshot(snap) {
     latest = snap;
@@ -143,6 +151,17 @@ const net = new Net({
     stage.syncTerrain(snap.terrain);
     hud.update(snap);
     handleEvents(snap.events);
+    if (phase === "playing") hud.hideOverlay(); // belt & braces: the field is live
+    const me = snap.players[0];
+    if (me) {
+      const blockers = [
+        ...snap.players
+          .filter((p) => p.id !== 1 && p.active)
+          .map((p) => ({ id: p.id, x: p.x, z: p.z, dir: p.dir })),
+        ...snap.enemies.map((e) => ({ id: e.id, x: e.x, z: e.z, dir: e.dir }))
+      ];
+      predictor.onSnapshot(me, snap.terrain, blockers, snap.lastInputSeq[1] ?? 0);
+    }
   },
   onGameOver(win, score) {
     phase = "over";
@@ -211,14 +230,29 @@ window.addEventListener("keydown", (ev) => {
 
 attachInput(
   (dir, fire) => {
-    if (phase === "playing") net.sendInput(dir, fire);
+    curInput = { dir, fire };
+    if (phase === "playing") {
+      const seq = net.sendInput(dir, fire);
+      predictor.pending.push({ seq, dir });
+      if (fire && !prevFire) sfx.shoot(false); // instant feedback, no round trip
+    }
+    prevFire = fire;
   },
   () => sfx.unlock()
 );
 
-// Headless / CI verification: ?autostart=1 skips the click.
+// Headless / CI verification: ?autostart=1 skips the click; ?debug=1 exposes a probe.
 if (new URLSearchParams(location.search).has("autostart")) {
   setTimeout(begin, 300);
+}
+if (new URLSearchParams(location.search).has("debug")) {
+  (window as any).__bc3d = {
+    get phase() {
+      return phase;
+    },
+    playerPos: () => predictor.pos,
+    overlayHidden: () => document.getElementById("overlay")!.classList.contains("hidden")
+  };
 }
 
 let lastFrame = performance.now();
@@ -226,7 +260,20 @@ function frame(now: number): void {
   const dt = Math.min(0.1, (now - lastFrame) / 1000);
   lastFrame = now;
   const view = interpolatedView();
-  if (view && latest) stage.syncWorld(view, latest.baseAlive);
+  if (view && latest) {
+    // local player renders from the predictor, not the (delayed) snapshot
+    const pp = phase === "playing" && latest.players[0]?.active ? predictor.frame(curInput.dir, dt) : null;
+    if (pp) {
+      for (const t of view.tanks) {
+        if (t.kind === "player") {
+          t.x = pp.x;
+          t.z = pp.z;
+          t.dir = pp.dir;
+        }
+      }
+    }
+    stage.syncWorld(view, latest.baseAlive);
+  }
   stage.render(dt);
   requestAnimationFrame(frame);
 }

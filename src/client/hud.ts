@@ -35,6 +35,13 @@ export class Hud {
     this.line2.innerHTML = `<span class="big">${n}</span>`;
   }
 
+  go(): void {
+    this.overlay.classList.remove("hidden");
+    this.line1.innerHTML = "";
+    this.line2.innerHTML = `<span class="big">GO!</span>`;
+    setTimeout(() => this.hideOverlay(), 400);
+  }
+
   hideOverlay(): void {
     this.overlay.classList.add("hidden");
   }
