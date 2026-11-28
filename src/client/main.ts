@@ -122,11 +122,16 @@ function handleEvents(events: SimEvent[]): void {
 }
 
 const net = new Net({
+  onOpen() {
+    net.createRoom();
+  },
   onRoomState(code) {
     hud.setRoom(code);
+    net.startGame();
   },
   onCountdown(n) {
     phase = "playing";
+    stopWatchdog();
     hud.countdown(n);
     sfx.countdown();
     if (n === 0) setTimeout(() => hud.hideOverlay(), 400);
@@ -144,22 +149,36 @@ const net = new Net({
     hud.gameover(win, score);
   },
   onClosed() {
-    phase = "idle";
-    hud.waiting("DISCONNECTED", "refresh the page to reconnect");
+    if (phase === "waiting") {
+      // retry in flight — reconnect() redials; the watchdog keeps trying
+      hud.waiting("RECONNECTING…", "the link is slow — retrying");
+    } else {
+      phase = "idle";
+      hud.waiting("DISCONNECTED", "refresh the page to reconnect");
+    }
   }
 });
 
+// Long-distance links (or a fresh SSH tunnel) can take seconds to come up;
+// redial every 6 s until the countdown starts instead of hanging forever.
+let watchdog: number | null = null;
+function stopWatchdog(): void {
+  if (watchdog !== null) {
+    clearInterval(watchdog);
+    watchdog = null;
+  }
+}
 function begin(): void {
   sfx.unlock();
   if (phase !== "idle") return;
   phase = "waiting";
   hud.waiting("CONNECTING…", "creating a room on the server");
   net.connect();
-  // create_room once the socket opens (hello goes first inside connect())
-  setTimeout(() => {
-    net.createRoom();
-    setTimeout(() => net.startGame(), 150);
-  }, 120);
+  stopWatchdog();
+  watchdog = window.setInterval(() => {
+    if (phase === "waiting") net.reconnect();
+    else stopWatchdog();
+  }, 6000);
 }
 
 document.getElementById("overlay")!.addEventListener("click", () => {
@@ -167,6 +186,9 @@ document.getElementById("overlay")!.addEventListener("click", () => {
   else if (phase === "over") {
     hud.waiting("RESTARTING…", "new stage incoming");
     net.restart();
+  } else if (phase === "waiting") {
+    hud.waiting("CONNECTING…", "retrying the connection");
+    net.reconnect();
   }
 });
 

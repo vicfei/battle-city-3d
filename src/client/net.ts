@@ -1,6 +1,7 @@
 import type { Snapshot } from "../shared/types";
 
 export interface NetHandlers {
+  onOpen(): void;
   onRoomState(code: string): void;
   onCountdown(n: number): void;
   onSnapshot(snap: Snapshot): void;
@@ -19,7 +20,10 @@ export class Net {
     const proto = location.protocol === "https:" ? "wss" : "ws";
     const ws = new WebSocket(`${proto}://${location.host}`);
     this.ws = ws;
-    ws.onopen = () => this.send({ type: "hello", name: "P1" });
+    ws.onopen = () => {
+      this.send({ type: "hello", name: "P1" });
+      this.handlers.onOpen();
+    };
     ws.onmessage = (ev) => {
       let msg: any;
       try {
@@ -57,6 +61,21 @@ export class Net {
 
   restart(): void {
     this.send({ type: "restart" });
+  }
+
+  /** Tear down and dial again — used when the link is slow to come up. */
+  reconnect(): void {
+    if (this.ws) {
+      const old = this.ws;
+      this.ws = null;
+      old.onclose = null;
+      try {
+        old.close();
+      } catch {
+        /* already closing */
+      }
+    }
+    this.connect();
   }
 
   sendInput(dir: number, fire: boolean): void {
