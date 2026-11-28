@@ -8,6 +8,10 @@
 
 **🚧 Status: design frozen — M1 (single-player core) under development. Progress lives in the [milestones](https://github.com/vicfei/battle-city-3d/milestones).**
 
+![Gameplay preview](docs/assets/preview-hero.png)
+
+<sub>Preview renders generated from [`preview/`](preview) — design mockups; they will be replaced by real gameplay captures as the milestones land.</sub>
+
 A fan remake of Namco's *Battle City* (1985) rendered with [three.js](https://threejs.org/). Defend the eagle, hunt down 20 enemy tanks, grab power-ups — solo, or with a friend on another laptop. The whole game ships as **one lightweight Node process** with **zero art assets**: every tank, brick and sound is generated procedurally in code.
 
 ## Features
@@ -18,6 +22,8 @@ A fan remake of Namco's *Battle City* (1985) rendered with [three.js](https://th
 - 🧊 **3D presentation, 2D soul** — gameplay is a pure top-down 2D simulation (exactly like the original); three.js renders it as low-poly 3D with explosions, bullet trails and shield effects
 - 🎵 **Chiptune audio, synthesized live** — opening jingle, stage BGM, fire/hit/explosion sounds, all generated with the WebAudio API — no audio files anywhere
 - 🪶 **Featherweight server** — ≈60 MB RSS, no database, no `node_modules` at runtime; runs on the smallest VPS
+
+![Close-up firefight](docs/assets/preview-closeup.png)
 
 ## Quickstart
 

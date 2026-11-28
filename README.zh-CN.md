@@ -8,6 +8,10 @@
 
 **🚧 状态：设计已定稿，M1（单机核心）开发中。进度见 [milestones](https://github.com/vicfei/battle-city-3d/milestones)。**
 
+![游戏画面预览](docs/assets/preview-hero.png)
+
+<sub>预览图由 [`preview/`](preview) 生成——设计阶段的渲染示意；随里程碑推进将被真实游戏截图替换。</sub>
+
 基于 [three.js](https://threejs.org/) 重制南梦宫《坦克大战》（Battle City，1985）：守住基地老鹰、消灭 20 辆敌方坦克、捡道具——可以单人玩，也可以和朋友各自用笔记本电脑组队玩。整个游戏只有**一个轻量 Node 进程**、**零美术资源**——坦克、砖墙、音效全部由代码程序化生成。
 
 ## 特性
@@ -18,6 +22,8 @@
 - 🧊 **3D 表现，2D 灵魂**——玩法是纯 2D 俯视模拟（与原版一致），three.js 以低多边形 3D 呈现：爆炸、弹道拖尾、护盾特效
 - 🎵 **芯片音乐，实时合成**——开场曲、关卡 BGM、开火/命中/爆炸音效全部由 WebAudio API 合成，仓库里没有一个音频文件
 - 🪶 **轻量服务器**——约 60MB 内存，无数据库，运行时不需要 `node_modules`，最小的 VPS 都跑得动
+
+![战斗特写](docs/assets/preview-closeup.png)
 
 ## 快速开始
 
