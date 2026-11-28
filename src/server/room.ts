@@ -35,6 +35,7 @@ export class Room {
       } else {
         if (this.countdownTimer) clearInterval(this.countdownTimer);
         this.countdownTimer = null;
+        this.send({ type: "countdown", n: 0 }); // "GO" — lets the client drop the overlay
         this.beginLoop();
       }
     }, 1000);

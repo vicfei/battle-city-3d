@@ -78,9 +78,10 @@ export class Net {
     this.connect();
   }
 
-  sendInput(dir: number, fire: boolean): void {
+  sendInput(dir: number, fire: boolean): number {
     this.seq += 1;
     this.send({ type: "input", seq: this.seq, dir, fire });
+    return this.seq;
   }
 
   private send(msg: unknown): void {

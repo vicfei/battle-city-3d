@@ -38,7 +38,8 @@ export const STAGE1: string[] = [
   "...........B..B..........."
 ];
 
-export function parseStage(rows: string[]): Uint8Array {
+/** Parse terrain rows ('.' empty, 'B' brick, 'S' steel) into a grid buffer. */
+export function parseTerrainRows(rows: string[]): Uint8Array {
   const grid = new Uint8Array(GRID * GRID);
   rows.forEach((row, z) => {
     for (let x = 0; x < GRID; x++) {
@@ -47,6 +48,10 @@ export function parseStage(rows: string[]): Uint8Array {
     }
   });
   return grid;
+}
+
+export function parseStage(rows: string[]): Uint8Array {
+  return parseTerrainRows(rows);
 }
 
 export const BASE_CELLS: readonly (readonly [number, number])[] = [
