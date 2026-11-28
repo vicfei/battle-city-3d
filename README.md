@@ -17,13 +17,13 @@ A fan remake of Namco's *Battle City* (1985) rendered with [three.js](https://th
 ## Features
 
 - 🎮 **Faithful gameplay** — grid-locked tank movement, brick walls that crumble quarter-tile by quarter-tile, steel walls, bullet-vs-bullet cancels, fire-level upgrades
-
-![Close-up firefight](docs/assets/preview-closeup.png)
 - 🌐 **Online co-op** — create a room, share the 4-character code, defend the base together from two laptops (server-authoritative simulation, no desync, no cheating)
 - 👤 **Single-player built in** — a room with one player is a complete game; optionally add a **bot teammate** to test co-op mechanics solo
 - 🧊 **3D presentation, 2D soul** — gameplay is a pure top-down 2D simulation (exactly like the original); three.js renders it as low-poly 3D with explosions, bullet trails and shield effects
 - 🎵 **Chiptune audio, synthesized live** — opening jingle, stage BGM, fire/hit/explosion sounds, all generated with the WebAudio API — no audio files anywhere
 - 🪶 **Featherweight server** — ≈60 MB RSS, no database, no `node_modules` at runtime; runs on the smallest VPS
+
+![Close-up firefight](docs/assets/preview-closeup.png)
 
 ## Quickstart
 
