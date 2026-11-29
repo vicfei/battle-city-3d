@@ -36,7 +36,8 @@ interface Particle {
 }
 
 const COLORS = {
-  player: 0xf2c744,
+  player1: 0xf2c744,
+  player2: 0x59b35b,
   basic: 0xc4cbd2,
   fast: 0xc4cbd2,
   carrier: 0xd9534f,
@@ -192,8 +193,8 @@ export class Stage {
     return g;
   }
 
-  private makeTank(kind: "player" | "basic" | "fast", carrier: boolean): THREE.Group {
-    const bodyColor = carrier ? COLORS.carrier : COLORS[kind];
+  private makeTank(color: number, carrier: boolean): THREE.Group {
+    const bodyColor = carrier ? COLORS.carrier : color;
     const g = new THREE.Group();
     const body = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.55, metalness: 0.25 });
     const track = new THREE.MeshStandardMaterial({ color: COLORS.track, roughness: 0.85, metalness: 0.35 });
@@ -314,7 +315,9 @@ export class Stage {
       seen.add(t.id);
       let g = this.tanks.get(t.id);
       if (!g) {
-        g = this.makeTank(t.kind, t.carrier);
+        const color =
+          t.kind === "player" ? (t.id === 2 ? COLORS.player2 : COLORS.player1) : COLORS[t.kind];
+        g = this.makeTank(color, t.carrier);
         this.tanks.set(t.id, g);
         this.scene.add(g);
       }

@@ -331,9 +331,9 @@ export class Engine {
           b.dead = true;
           if (e.shield > 0) {
             this.emit({ t: "hit", x: b.x, z: b.z, material: "shield" });
-          } else {
-            this.killEnemy(e, true);
-          }
+      } else {
+        this.killEnemy(e, true, b.owner);
+      }
           return;
         }
       }
@@ -351,11 +351,11 @@ export class Engine {
     if (this.players.every((q) => !q.active && q.lives <= 0)) this.endGame(false);
   }
 
-  private killEnemy(e: EnemyInternal, scored: boolean): void {
+  private killEnemy(e: EnemyInternal, scored: boolean, owner = 1): void {
     this.emit({ t: "boom", x: e.x, z: e.z, big: false });
     if (scored) {
-      // v1 credits P1; per-player attribution lands with co-op (#11).
-      this.players[0].score += e.carrier ? ENEMY_POINTS.carrier : ENEMY_POINTS[e.kind];
+      const scorer = this.players.find((p) => p.id === owner) ?? this.players[0];
+      scorer.score += e.carrier ? ENEMY_POINTS.carrier : ENEMY_POINTS[e.kind];
     }
     if (e.carrier) this.dropPowerup();
     this.enemies = this.enemies.filter((x) => x !== e);

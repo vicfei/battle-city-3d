@@ -4,7 +4,8 @@ import { attachInput } from "./input";
 import { Hud } from "./hud";
 import { Sfx } from "./sfx";
 import { Predictor } from "./predict";
-import type { SimEvent, Snapshot } from "../shared/types";
+import { handleEvents } from "./events";
+import type { Snapshot } from "../shared/types";
 
 const INTERP_DELAY_MS = 120;
 const BUFFER_LIMIT = 12;
@@ -90,40 +91,8 @@ function interpolatedView(): WorldView | null {
   return { tanks, bullets, powerup: b.snap.powerup ? { cx: b.snap.powerup.cx, cz: b.snap.powerup.cz } : null };
 }
 
-function handleEvents(events: SimEvent[]): void {
-  for (const ev of events) {
-    switch (ev.t) {
-      case "shoot":
-        // our own shots sound instantly on keypress; only enemy fire sounds here
-        if (ev.enemy) sfx.shoot(true);
-        break;
-      case "hit":
-        if (ev.material === "brick") sfx.hitBrick();
-        else if (ev.material === "steel") sfx.hitSteel();
-        else if (ev.material === "shield") sfx.hitShield();
-        break;
-      case "cancel":
-        sfx.cancel();
-        break;
-      case "boom":
-        stage.burst(ev.x, ev.z, ev.big);
-        sfx.boom(ev.big);
-        break;
-      case "pickup":
-        sfx.pickup();
-        break;
-      case "spawn":
-        sfx.spawn();
-        break;
-      case "baseDown":
-        sfx.baseDown();
-        break;
-      case "gameover":
-        if (ev.win) sfx.win();
-        else sfx.lose();
-        break;
-    }
-  }
+function handleSnapshotEvents(events: Snapshot["events"]): void {
+  handleEvents(events, sfx, stage, { skipPlayerShoot: true });
 }
 
 const net = new Net({
@@ -150,7 +119,7 @@ const net = new Net({
     while (buffer.length > BUFFER_LIMIT) buffer.shift();
     stage.syncTerrain(snap.terrain);
     hud.update(snap);
-    handleEvents(snap.events);
+    handleSnapshotEvents(snap.events);
     if (phase === "playing") hud.hideOverlay(); // belt & braces: the field is live
     const me = snap.players[0];
     if (me) {

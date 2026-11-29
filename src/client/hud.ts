@@ -10,23 +10,38 @@ export class Hud {
   private enemyCount = document.getElementById("enemy-count")!;
   private enemyIcons = document.getElementById("enemy-icons")!;
   private roomCode = document.getElementById("room-code")!;
-  private lives = document.getElementById("p1-lives")!;
-  private score = document.getElementById("p1-score")!;
-  private fire = document.getElementById("p1-fire")!;
+  private p2Panel = document.getElementById("p2-panel")!;
+  private panels = {
+    lives: document.getElementById("p1-lives")!,
+    score: document.getElementById("p1-score")!,
+    fire: document.getElementById("p1-fire")!
+  };
+  private panels2 = {
+    lives: document.getElementById("p2-lives")!,
+    score: document.getElementById("p2-score")!,
+    fire: document.getElementById("p2-fire")!
+  };
 
   setRoom(code: string): void {
     this.roomCode.textContent = `ROOM ${code}`;
   }
 
+  private setPlayer(
+    els: { lives: HTMLElement; score: HTMLElement; fire: HTMLElement },
+    p: Snapshot["players"][number] | undefined
+  ): void {
+    if (!p) return;
+    els.lives.textContent = `×${p.lives}`;
+    els.score.textContent = `${p.score.toLocaleString("en-US")} PTS`;
+    els.fire.innerHTML = "&#9733;".repeat(p.fire) + `<span class="off">${"&#9733;".repeat(3 - p.fire)}</span>`;
+  }
+
   update(snap: Snapshot): void {
-    const p = snap.players[0];
     this.enemyCount.textContent = `${snap.enemiesLeft} / 20`;
     this.enemyIcons.innerHTML = TANK_ICON.repeat(Math.min(20, snap.enemiesLeft));
-    if (p) {
-      this.lives.textContent = `×${p.lives}`;
-      this.score.textContent = `${p.score.toLocaleString("en-US")} PTS`;
-      this.fire.innerHTML = "&#9733;".repeat(p.fire) + `<span class="off">${"&#9733;".repeat(3 - p.fire)}</span>`;
-    }
+    this.setPlayer(this.panels, snap.players[0]);
+    this.p2Panel.style.display = snap.players.length > 1 ? "flex" : "none";
+    this.setPlayer(this.panels2, snap.players[1]);
   }
 
   countdown(n: number): void {

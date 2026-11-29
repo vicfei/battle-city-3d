@@ -25,6 +25,14 @@ A fan remake of Namco's *Battle City* (1985) rendered with [three.js](https://th
 
 ![Close-up firefight](docs/assets/preview-closeup.png)
 
+## 🤖 Watch the bots play
+
+Both player tanks, driven by the built-in bot AI, clear stage 1 in a full co-op game — recorded from the real simulator and played back through the same renderer.
+
+![AI co-op playthrough](docs/assets/demo.gif)
+
+The demo is a compact snapshot log (`src/client/public/demo.json`, <0.5 MB) played by `replay.html`: run `npm start` and open <http://localhost:8410/replay.html> for the interactive version — click to pause, `1`/`2` for playback speed, `R` to restart. The same bot driver (`src/shared/sim/bot.ts`) will power the in-game teammate slot (#12), and the demo regenerates from scratch with `npm run record-demo && npm run capture-demo`.
+
 ## Quickstart
 
 Requires Node.js ≥ 20.
