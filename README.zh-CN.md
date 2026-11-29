@@ -25,6 +25,14 @@
 
 ![战斗特写](docs/assets/preview-closeup.png)
 
+## 🤖 看 AI 打一局
+
+两辆玩家坦克全部由内置 Bot AI 驾驶，完整协作打穿第 1 关——由真实模拟器录制、同一套渲染器回放。
+
+![AI 协作通关演示](docs/assets/demo.gif)
+
+演示本质上是一份紧凑的快照日志（`src/client/public/demo.json`，不到 0.5MB），由 `replay.html` 播放：本地 `npm start` 后打开 <http://localhost:8410/replay.html> 即可交互观看——点击暂停、`1`/`2` 调速、`R` 重放。同一套 Bot 驱动器（`src/shared/sim/bot.ts`）之后也会用于游戏内的 AI 队友位（#12）；演示可用 `npm run record-demo && npm run capture-demo` 一键重录。
+
 ## 快速开始
 
 需要 Node.js ≥ 20。
